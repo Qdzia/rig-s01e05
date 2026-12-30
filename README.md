@@ -22,8 +22,7 @@ sends them and what they send back: [docs/course-api.md](docs/course-api.md).
 
 The course sends signed `pulse` and `test` POST requests to `/ping`. The service verifies the
 Standard Webhooks signature, then replies to the ping's course reply URL. The public agent
-permissions are served at `/.well-known/mega-pulse.json`. Configure `OWNER_CODE`, `PING_KEY`,
-`MODEL_API_KEY`, and optionally the model endpoint and name as host secrets; do not commit them.
+permissions are served at `/.well-known/mega-pulse.json`. Configure `OWNER_CODE`, `PING_KEY`, `MODEL_API_KEY`, `MODEL_BASE_URL` (`https://openrouter.ai/api/v1`), and `MODEL_NAME` (an OpenRouter model slug) as host variables; keep `MODEL_API_KEY` secret and never commit it.
 
 ## Model credential
 

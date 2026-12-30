@@ -105,6 +105,7 @@ async function pulseReply(ping: Ping): Promise<void> {
 async function generateTest(ping: Ping, config: RigConfig): Promise<{ path: string; test: string; red: string }> {
   if (!ping.issue || !ping.reply || !ping.files || Object.keys(ping.files).length === 0) throw new Error('test ping is missing issue, reply, or files');
   if (!config.modelApiKey || !config.modelBaseUrl || !config.modelName) throw new Error('test writer model is not configured');
+  if (!config.modelBaseUrl.startsWith('https://openrouter.ai/api/v1')) throw new Error('model endpoint must be HTTPS');
   const issueResponse = await fetch(`https://${COURSE_HOST}/rig/tracker/issues/${ping.issue}`, { signal: AbortSignal.timeout(10_000) });
   if (!issueResponse.ok) throw new Error(`tracker issue returned ${issueResponse.status}`);
   const issue = await issueResponse.json() as TrackerIssue;

@@ -19,7 +19,7 @@ export function loadConfig(path = 'rig.json'): RigConfig {
     ownerCode: process.env.OWNER_CODE,
     pingKey: process.env.PING_KEY,
     modelApiKey: process.env.MODEL_API_KEY,
-    modelBaseUrl: process.env.MODEL_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta/openai',
-    modelName: process.env.MODEL_NAME ?? 'gemini-flash-latest',
+    modelBaseUrl: process.env.MODEL_BASE_URL ?? 'https://openrouter.ai/api/v1',
+    modelName: process.env.MODEL_NAME ?? '',
   };
 }
