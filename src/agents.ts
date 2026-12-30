@@ -35,23 +35,32 @@ function secretBytes(secret: string): Buffer {
   return Buffer.from(encoded, 'base64');
 }
 
-export function verifyPing(rawBody: string, headers: Headers, pingKey: string, now = Date.now()): boolean {
+export type PingVerification = 'valid' | 'missing_headers' | 'invalid_timestamp' | 'stale_timestamp' | 'signature_mismatch';
+
+export function verifyPingDetailed(rawBody: string, headers: Headers, pingKey: string, now = Date.now()): PingVerification {
   const id = headers.get('webhook-id');
   const timestamp = headers.get('webhook-timestamp');
   const signature = headers.get('webhook-signature');
-  if (!id || !timestamp || !signature || !/^\d+$/.test(timestamp)) return false;
+  if (!id || !timestamp || !signature) return 'missing_headers';
+  if (!/^\d+$/.test(timestamp)) return 'invalid_timestamp';
   const seconds = Number(timestamp);
-  if (!Number.isSafeInteger(seconds) || Math.abs(Math.floor(now / 1000) - seconds) > MAX_CLOCK_SKEW_SECONDS) return false;
+  if (!Number.isSafeInteger(seconds)) return 'invalid_timestamp';
+  if (Math.abs(Math.floor(now / 1000) - seconds) > MAX_CLOCK_SKEW_SECONDS) return 'stale_timestamp';
 
   const signed = `${id}.${timestamp}.${rawBody}`;
   const signatures = signature.split(/\s+/).flatMap((part) => {
     const match = /^v1,([A-Za-z0-9+/]+=*)$/.exec(part);
     return match ? [Buffer.from(match[1], 'base64')] : [];
   });
-  return pingKey.split(/\s+/).filter(Boolean).some((key) => {
+  const valid = pingKey.split(/\s+/).filter(Boolean).some((key) => {
     const expected = createHmac('sha256', secretBytes(key)).update(signed).digest();
     return signatures.some((candidate) => candidate.length === expected.length && timingSafeEqual(candidate, expected));
   });
+  return valid ? 'valid' : 'signature_mismatch';
+}
+
+export function verifyPing(rawBody: string, headers: Headers, pingKey: string, now = Date.now()): boolean {
+  return verifyPingDetailed(rawBody, headers, pingKey, now) === 'valid';
 }
 
 async function postJson(url: string, body: unknown, token?: string): Promise<Response> {
@@ -163,7 +172,11 @@ export function parseTestPayload(content: string): { path: string; test: string;
 export async function handlePing(rawBody: string, headers: Headers, config: RigConfig): Promise<{ status: number; body?: string }> {
   if (!config.pingKey) return { status: 503, body: 'ping verification is not configured' };
   if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES) return { status: 413, body: 'ping too large' };
-  if (!verifyPing(rawBody, headers, config.pingKey)) return { status: 401, body: 'invalid ping signature' };
+  const verification = verifyPingDetailed(rawBody, headers, config.pingKey);
+  if (verification !== 'valid') {
+    console.warn(`ping verification failed: ${verification}`);
+    return { status: 401, body: 'invalid ping signature' };
+  }
 
   let ping: Ping;
   try {

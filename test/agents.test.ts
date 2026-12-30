@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { parseTestPayload, verifyPing } from '../src/agents.js';
+import { parseTestPayload, verifyPing, verifyPingDetailed } from '../src/agents.js';
 
 const pingKey = 'whsec_dGVzdC1rZXk=';
 const now = 1_800_000_000_000;
@@ -48,6 +48,13 @@ describe('course ping verification', () => {
 
   it('rejects requests without a valid signature', () => {
     expect(verifyPing('{}', new Headers(), pingKey, now)).toBe(false);
+  });
+
+  it('reports safe verification failure categories without exposing secrets', () => {
+    const body = '{}';
+    expect(verifyPingDetailed(body, new Headers(), pingKey, now)).toBe('missing_headers');
+    expect(verifyPingDetailed(body, signedHeaders(body, String(now / 1000 - 301)), pingKey, now)).toBe('stale_timestamp');
+    expect(verifyPingDetailed(body, signedHeaders(body, String(now / 1000), 'wrong-key'), pingKey, now)).toBe('signature_mismatch');
   });
 });
 
