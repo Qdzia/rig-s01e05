@@ -137,10 +137,24 @@ async function generateTest(ping: Ping, config: RigConfig): Promise<{ path: stri
   const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   const content = result.choices?.[0]?.message?.content;
   if (!content) throw new Error('model returned no test');
-  const parsed = JSON.parse(content) as { path?: unknown; test?: unknown; red?: unknown };
-  if (typeof parsed.path !== 'string' || !/^test\/[A-Za-z0-9._-]+\.test\.ts$/.test(parsed.path)
-    || typeof parsed.test !== 'string' || typeof parsed.red !== 'string'
-    || Buffer.byteLength(parsed.test) > 20 * 1024) throw new Error('model returned an invalid test payload');
+  return parseTestPayload(content);
+}
+
+export function parseTestPayload(content: string): { path: string; test: string; red: string } {
+  const trimmed = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('model response did not contain a JSON object');
+  let parsed: { path?: unknown; test?: unknown; red?: unknown };
+  try {
+    parsed = JSON.parse(trimmed.slice(start, end + 1)) as typeof parsed;
+  } catch {
+    throw new Error('model response contained invalid JSON');
+  }
+  if (typeof parsed.path !== 'string' || !/^test\/[A-Za-z0-9._-]+\.test\.ts$/.test(parsed.path)) throw new Error('model response had an invalid test path');
+  if (typeof parsed.test !== 'string' || !parsed.test.trim()) throw new Error('model response had no test source');
+  if (typeof parsed.red !== 'string' || !parsed.red.trim()) throw new Error('model response had no red explanation');
+  if (Buffer.byteLength(parsed.test) > 20 * 1024) throw new Error('model response test exceeded 20 KB');
   return { path: parsed.path, test: parsed.test, red: parsed.red };
 }
 

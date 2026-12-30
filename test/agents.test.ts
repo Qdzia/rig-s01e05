@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { verifyPing } from '../src/agents.js';
+import { parseTestPayload, verifyPing } from '../src/agents.js';
 
 const pingKey = 'whsec_dGVzdC1rZXk=';
 const now = 1_800_000_000_000;
@@ -15,6 +15,18 @@ function signedHeaders(body: string, timestamp = String(now / 1000), key = 'test
     'webhook-signature': `v1,${signature}`,
   });
 }
+
+describe('test writer model output', () => {
+  it('accepts a JSON payload wrapped in a markdown code fence', () => {
+    const result = parseTestPayload('```json\\n{"path":"test/bug.test.ts","test":"expect(true).toBe(false)","red":"fails on the base"}\\n```');
+    expect(result.path).toBe('test/bug.test.ts');
+    expect(result.red).toBe('fails on the base');
+  });
+
+  it('rejects output without the required test fields', () => {
+    expect(() => parseTestPayload('{"path":"test/bug.test.ts","test":"x"}')).toThrow('no red explanation');
+  });
+});
 
 describe('course ping verification', () => {
   it('verifies the signature against the exact raw body', () => {
