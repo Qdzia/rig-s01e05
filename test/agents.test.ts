@@ -23,6 +23,11 @@ describe('test writer model output', () => {
     expect(result.red).toBe('fails on the base');
   });
 
+  it('normalizes a leading ./ in an allowed test path', () => {
+    const result = parseTestPayload('{"path":"./test/bug.test.ts","test":"expect(true).toBe(false)","red":"fails on the base"}');
+    expect(result.path).toBe('test/bug.test.ts');
+  });
+
   it('rejects output without the required test fields', () => {
     expect(() => parseTestPayload('{"path":"test/bug.test.ts","test":"x"}')).toThrow('no red explanation');
   });

@@ -151,11 +151,13 @@ export function parseTestPayload(content: string): { path: string; test: string;
   } catch {
     throw new Error('model response contained invalid JSON');
   }
-  if (typeof parsed.path !== 'string' || !/^test\/[A-Za-z0-9._-]+\.test\.ts$/.test(parsed.path)) throw new Error('model response had an invalid test path');
+  if (typeof parsed.path !== 'string') throw new Error('model response had an invalid test path');
+  const path = parsed.path.trim().replace(/^\.\//, '');
+  if (!/^test\/[A-Za-z0-9._-]+\.test\.ts$/.test(path)) throw new Error('model response had an invalid test path');
   if (typeof parsed.test !== 'string' || !parsed.test.trim()) throw new Error('model response had no test source');
   if (typeof parsed.red !== 'string' || !parsed.red.trim()) throw new Error('model response had no red explanation');
   if (Buffer.byteLength(parsed.test) > 20 * 1024) throw new Error('model response test exceeded 20 KB');
-  return { path: parsed.path, test: parsed.test, red: parsed.red };
+  return { path, test: parsed.test, red: parsed.red };
 }
 
 export async function handlePing(rawBody: string, headers: Headers, config: RigConfig): Promise<{ status: number; body?: string }> {
